@@ -1,0 +1,55 @@
+# Secrets & environment variables
+.env
+.env.*
+!.env.example
+kaggle.json
+access_token
+*.pem
+*.key
+
+# Datasets & raw downloads
+data/
+dataset_unified/
+*.zip
+*.tar.gz
+*.tgz
+
+# Training outputs & model weights
+runs/
+weights/
+models/
+exports/
+*.pt
+*.pth
+*.onnx
+*.tflite
+*.engine
+*.mlpackage
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter & Colab checkpoints
+.ipynb_checkpoints/
+
+# Logs & temporary files
+*.log
+*.swp
+*.swo
+*.kate-swp
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

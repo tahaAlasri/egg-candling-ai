@@ -1,0 +1,16 @@
+# Core Computer Vision & YOLO11 / YOLOv8 Classification
+ultralytics>=8.3.0
+Pillow>=10.0.0
+numpy>=1.24.0
+PyYAML>=6.0.1
+tqdm>=4.66.0
+
+# Kaggle & Roboflow Dataset Downloading (uses KAGGLE_API_TOKEN & ROBOFLOW_API_KEY)
+kaggle>=1.7.0
+kagglehub>=0.3.0
+roboflow>=1.1.0
+python-dotenv>=1.0.0
+
+# Optional: Needed only when exporting trained weights to TFLite (--export-tflite)
+# Install on Colab or locally when exporting:
+# pip install tensorflow onnx onnx2tf sng4onnx onnx_graphsurgeon onnxslim ai-edge-litert

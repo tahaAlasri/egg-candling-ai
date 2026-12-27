@@ -1,0 +1,264 @@
+# =============================================================================
+# Flexible Class Mapping Configuration for Egg Candling Classification
+# =============================================================================
+# Switch `active_schema` to "embryo_age" (or add a custom schema) when you add
+# embryo-age labeled datasets later.
+#
+# Matching order:
+#   Classes are checked in `priority_order` so more specific / negative labels
+#   (e.g., "infertile", "non_fertile", "dead_embryo") are always matched BEFORE
+#   broader positive labels (e.g., "fertile", "embryo", "alive").
+# =============================================================================
+
+active_schema: basic_3class
+
+# Generic directory names skipped when inferring class names from folder paths
+ignore_folders:
+  - train
+  - training
+  - val
+  - valid
+  - validation
+  - test
+  - testing
+  - images
+  - image
+  - img
+  - imgs
+  - data
+  - dataset
+  - datasets
+  - raw
+  - processed
+  - egg
+  - eggs
+  - chicken
+  - chicken_egg
+  - chicken_eggs
+  - candling
+  - egg_candling
+  - classes
+  - class
+  - split
+  - splits
+  - all
+  - archive
+  - __macosx
+
+schemas:
+  # ---------------------------------------------------------------------------
+  # Standard 3-class schema: infertile | alive | dead
+  # ---------------------------------------------------------------------------
+  basic_3class:
+    classes:
+      - infertile
+      - alive
+      - dead
+    priority_order:
+      - infertile
+      - dead
+      - alive
+    aliases:
+      infertile:
+        - infertile
+        - infertile_egg
+        - infertile_eggs
+        - unfertile
+        - unfertilized
+        - unfertilised
+        - non_fertile
+        - non-fertile
+        - nonfertile
+        - not_fertile
+        - not-fertile
+        - clear
+        - clear_egg
+        - clear_eggs
+        - blank
+        - empty
+        - empty_egg
+        - inf
+        - infertil
+        - tidak_fertil
+        - tidak_subur
+        - tidak_dibuahi
+        - kosong
+        - unviable_clear
+        - infertile_chicken_egg
+      dead:
+        - dead
+        - dead_egg
+        - dead_eggs
+        - dead_embryo
+        - dead_embryos
+        - early_dead
+        - late_dead
+        - mid_dead
+        - blood_ring
+        - bloodring
+        - blood_spot
+        - rotten
+        - spoiled
+        - bad
+        - bad_egg
+        - unviable
+        - non_viable
+        - non-viable
+        - nonviable
+        - cracked
+        - broken
+        - damaged
+        - mati
+        - embrio_mati
+        - busuk
+        - gagal
+        - aborted
+        - quitter
+        - dead_in_shell
+        - non_living
+      alive:
+        - alive
+        - alive_egg
+        - alive_embryo
+        - live
+        - live_egg
+        - live_embryo
+        - living
+        - living_embryo
+        - fertile
+        - fertile_egg
+        - fertile_eggs
+        - fertilized
+        - fertilised
+        - viable
+        - viable_embryo
+        - healthy
+        - healthy_embryo
+        - developing
+        - embryo
+        - fer
+        - fertil
+        - fert
+        - good
+        - good_egg
+        - normal
+        - hidup
+        - subur
+        - embrio_hidup
+        - dibuahi
+        - fertile_chicken_egg
+
+  # ---------------------------------------------------------------------------
+  # Future-ready schema: includes embryo incubation age stages
+  # Activate with: python scripts/prepare_data.py --schema embryo_age
+  # ---------------------------------------------------------------------------
+  embryo_age:
+    classes:
+      - infertile
+      - dead
+      - alive_day_1_7
+      - alive_day_8_14
+      - alive_day_15_21
+    priority_order:
+      - infertile
+      - dead
+      - alive_day_15_21
+      - alive_day_8_14
+      - alive_day_1_7
+    aliases:
+      infertile:
+        - infertile
+        - unfertilized
+        - non_fertile
+        - clear
+        - inf
+        - infertil
+        - tidak_fertil
+      dead:
+        - dead
+        - dead_embryo
+        - early_dead
+        - late_dead
+        - blood_ring
+        - bloodring
+        - rotten
+        - mati
+        - quitter
+      alive_day_1_7:
+        - day_1
+        - day_2
+        - day_3
+        - day_4
+        - day_5
+        - day_6
+        - day_7
+        - day1
+        - day2
+        - day3
+        - day4
+        - day5
+        - day6
+        - day7
+        - d1
+        - d2
+        - d3
+        - d4
+        - d5
+        - d6
+        - d7
+        - week_1
+        - week1
+        - early_embryo
+        - alive_day_1_7
+      alive_day_8_14:
+        - day_8
+        - day_9
+        - day_10
+        - day_11
+        - day_12
+        - day_13
+        - day_14
+        - day8
+        - day9
+        - day10
+        - day11
+        - day12
+        - day13
+        - day14
+        - d8
+        - d9
+        - d10
+        - d11
+        - d12
+        - d13
+        - d14
+        - week_2
+        - week2
+        - mid_embryo
+        - alive_day_8_14
+      alive_day_15_21:
+        - day_15
+        - day_16
+        - day_17
+        - day_18
+        - day_19
+        - day_20
+        - day_21
+        - day15
+        - day16
+        - day17
+        - day18
+        - day19
+        - day20
+        - day21
+        - d15
+        - d16
+        - d17
+        - d18
+        - d19
+        - d20
+        - d21
+        - week_3
+        - week3
+        - late_embryo
+        - alive_day_15_21
