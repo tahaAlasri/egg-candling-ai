@@ -113,25 +113,31 @@ def export_to_tflite(
         )
         return None
 
-    exported_path = Path(str(exported)) if exported else None
-    if exported_path and exported_path.is_file():
-        target = weights_dir / exported_path.name
-        shutil.copy2(exported_path, target)
-        logger.info("Saved TFLite model to: %s", target)
-        return target
+    try:
+        exported_path = Path(str(exported)) if exported else None
+        if exported_path and exported_path.is_file():
+            target = weights_dir / exported_path.name
+            if exported_path.resolve() != target.resolve():
+                shutil.copy2(exported_path, target)
+            logger.info("Saved TFLite model to: %s", target)
+            return target
 
-    # Ultralytics sometimes writes into `<stem>_saved_model/` next to best.pt
-    saved_model_dir = best_weights.parent / f"{best_weights.stem}_saved_model"
-    if saved_model_dir.is_dir():
-        tflite_candidates = sorted(saved_model_dir.glob("*.tflite"))
-        if tflite_candidates:
-            copied: Optional[Path] = None
-            for candidate in tflite_candidates:
-                target = weights_dir / candidate.name
-                shutil.copy2(candidate, target)
-                logger.info("Saved TFLite model to: %s", target)
-                copied = target
-            return copied
+        # Ultralytics sometimes writes into `<stem>_saved_model/` next to best.pt
+        saved_model_dir = best_weights.parent / f"{best_weights.stem}_saved_model"
+        if saved_model_dir.is_dir():
+            tflite_candidates = sorted(saved_model_dir.glob("*.tflite"))
+            if tflite_candidates:
+                copied: Optional[Path] = None
+                for candidate in tflite_candidates:
+                    target = weights_dir / candidate.name
+                    if candidate.resolve() != target.resolve():
+                        shutil.copy2(candidate, target)
+                    logger.info("Saved TFLite model to: %s", target)
+                    copied = target
+                return copied
+    except Exception as exc:
+        logger.error("Failed while organizing exported TFLite file(s): %s", exc)
+        return None
 
     logger.warning("TFLite export completed, but no .tflite file was located automatically.")
     return None
@@ -292,8 +298,9 @@ def main() -> int:
 
     args.weights_dir.mkdir(parents=True, exist_ok=True)
     final_best_pt = args.weights_dir / "best.pt"
-    shutil.copy2(run_best_pt, final_best_pt)
-    logger.info("Copied best model weights to: %s", final_best_pt)
+    if run_best_pt.resolve() != final_best_pt.resolve():
+        shutil.copy2(run_best_pt, final_best_pt)
+    logger.info("Saved best model weights to: %s", final_best_pt)
 
     # Evaluate best.pt on validation split for clean summary metrics
     metrics_dict = {}
@@ -309,33 +316,36 @@ def main() -> int:
         logger.warning("Post-training validation step skipped due to error: %s", exc)
 
     tflite_path: Optional[Path] = None
-    if args.export_tflite:
-        tflite_path = export_to_tflite(
-            best_weights=final_best_pt,
-            weights_dir=args.weights_dir,
-            imgsz=args.imgsz,
-            int8=args.int8,
-            half=args.half,
-            data_dir=args.data,
-        )
-
-    metadata = {
-        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "base_model": args.model,
-        "dataset_dir": str(args.data.resolve()),
-        "classes": classes,
-        "imgsz": args.imgsz,
-        "epochs": args.epochs,
-        "patience": args.patience,
-        "batch": args.batch,
-        "run_dir": str(save_dir),
-        "best_pt": str(final_best_pt),
-        "tflite": str(tflite_path) if tflite_path else None,
-        "metrics": metrics_dict,
-    }
-    metadata_path = args.weights_dir / "training_metadata.json"
-    metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
-    logger.info("Training metadata saved to: %s", metadata_path)
+    try:
+        if args.export_tflite:
+            tflite_path = export_to_tflite(
+                best_weights=final_best_pt,
+                weights_dir=args.weights_dir,
+                imgsz=args.imgsz,
+                int8=args.int8,
+                half=args.half,
+                data_dir=args.data,
+            )
+    except Exception as exc:
+        logger.error("Unexpected error during TFLite export (continuing to save metadata): %s", exc)
+    finally:
+        metadata = {
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "base_model": args.model,
+            "dataset_dir": str(args.data.resolve()),
+            "classes": classes,
+            "imgsz": args.imgsz,
+            "epochs": args.epochs,
+            "patience": args.patience,
+            "batch": args.batch,
+            "run_dir": str(save_dir),
+            "best_pt": str(final_best_pt),
+            "tflite": str(tflite_path) if tflite_path else None,
+            "metrics": metrics_dict,
+        }
+        metadata_path = args.weights_dir / "training_metadata.json"
+        metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+        logger.info("Training metadata saved to: %s", metadata_path)
 
     return 0
 
