@@ -1,6 +1,21 @@
 # Egg Candling AI — تصنيف بيض الدجاج بالضوء باستخدام YOLO11-cls
 
-مشروع رؤية حاسوبية متكامل لفحص بيض الدجاج بالضوء (**Egg Candling**) وتصنيفه باستخدام **Ultralytics YOLO11-cls** (مع دعم **YOLOv8-cls**)، مصمم لتجهيز الكود محلياً ثم تشغيل التحميل والتدريب بسهولة على **Google Colab** مع تصدير اختياري إلى **TFLite** لتطبيقات الموبايل.
+مشروع رؤية حاسوبية متكامل لفحص بيض الدجاج بالضوء (**Egg Candling**) وتصنيفه باستخدام **Ultralytics YOLO11-cls** (مع دعم **YOLOv8-cls**)، مصمم لتجهيز الكود محلياً ثم تشغيل التحميل والتدريب بسهولة على **Google Colab** مع تصدير إلى **TFLite** لتطبيقات الموبايل.
+
+---
+
+## نتائج النسخة الأولى (v1 — المودل الثنائي `alive` / `infertile`)
+
+في النسخة الأولى (**v1**) تم الاكتفاء ببيانات **Kaggle** النظيفة والموحّدة (مع تخطي Roboflow افتراضياً عبر `--skip-roboflow`)، وحقق المودل النتائج التالية على Google Colab:
+
+| البند | القيمة |
+| :--- | :--- |
+| **المودل الأساسي** | `yolo11n-cls.pt` (`imgsz=224`, `epochs=30`, `patience=10`) |
+| **الدقة (Top-1 Accuracy)** | **`97.0%`** (`top1_acc = 0.970`) |
+| **إجمالي الصور الفريدة** | **1,660 صورة** (بعد التنظيف وإزالة المكررات بـ `SHA-256` و `dHash`) |
+| **توزيع الفئات** | `alive`: **888 صورة** / `infertile`: **772 صورة** |
+| **حجم وزن PyTorch (`best.pt`)** | **3.04 MB** |
+| **حجم وزن الموبايل (`best.tflite`)** | **5.90 MB** |
 
 ---
 
@@ -28,8 +43,8 @@ egg-candling-ai/
 ## 1. الإعداد الأمني لمفاتيح API (`KAGGLE_API_TOKEN` و `ROBOFLOW_API_KEY`)
 
 يستخدم المشروع متغيرات البيئة التالية بدون كتابة أي مفتاح داخل الكود:
-- `KAGGLE_API_TOKEN` (نظام Kaggle الجديد الذي يبدأ بـ `KGAT_...`) أو ملف `~/.kaggle/access_token`.
-- `ROBOFLOW_API_KEY` لتحميل مجموعة بيانات Roboflow (`egg-candling/egg-candling-fpmer` الإصدار 1 بصيغة `yolov11`).
+- `KAGGLE_API_TOKEN` **(الأساسي في v1):** نظام Kaggle الجديد (يبدأ بـ `KGAT_...`) أو ملف `~/.kaggle/access_token`.
+- `ROBOFLOW_API_KEY` **(اختياري بالكامل):** يُستخدم فقط عند تفعيل Roboflow لاحقاً بدون `--skip-roboflow`.
 
 > **تنبيه أمني:** لا تكتب المفاتيح داخل أي ملف كود أبداً، ولا ترفع ملف `.env` إلى GitHub (ملف `.env` مستبعد تلقائياً في `.gitignore`).
 
@@ -59,8 +74,8 @@ chmod 600 ~/.kaggle/access_token
 
 ### للتشغيل على Google Colab:
 1. افتح أيقونة المفاتيح (**Secrets** 🔑) في الشريط الجانبي لـ Colab.
-2. أضف السرّين `KAGGLE_API_TOKEN` و `ROBOFLOW_API_KEY` وفعّل خيار **Notebook access**.
-3. إذا لم تضفهما في Secrets، سيطلب منك `colab_train.ipynb` إدخالهما بشكل مخفي عبر `getpass`.
+2. أضف السر `KAGGLE_API_TOKEN` وفعّل خيار **Notebook access** (ويمكن إضافة `ROBOFLOW_API_KEY` اختيارياً عند الحاجة مستقبلاً).
+3. إذا لم تضفه في Secrets، سيطلب منك `colab_train.ipynb` إدخاله بشكل مخفي عبر `getpass`.
 
 ---
 
@@ -89,19 +104,16 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### الخطوة 1: البحث وتحميل البيانات من Kaggle و Roboflow
+### الخطوة 1: البحث وتحميل البيانات (Kaggle افتراضياً في v1)
 ```bash
 # معاينة المجموعات المرشحة بدون تحميل (Dry Run):
-python scripts/download_datasets.py --dry-run
+python scripts/download_datasets.py --skip-roboflow --dry-run
 
-# تحميل أفضل 5 مجموعات من Kaggle + مجموعة Roboflow (egg-candling/egg-candling-fpmer v1):
+# تحميل أفضل 5 مجموعات من Kaggle فقط (الوضع الموصى به في v1):
+python scripts/download_datasets.py --max-datasets 5 --max-size-mb 1500 --skip-roboflow
+
+# (اختياري) تحميل Kaggle + Roboflow معاً عند توفر ROBOFLOW_API_KEY:
 python scripts/download_datasets.py --max-datasets 5 --max-size-mb 1500
-
-# تحميل مجموعة Roboflow فقط:
-python scripts/download_datasets.py --skip-kaggle
-
-# تحميل مجموعات Kaggle فقط:
-python scripts/download_datasets.py --skip-roboflow
 ```
 
 ### الخطوة 2: تنظيف البيانات، قص بيض Roboflow، توحيد الفئات والتقسيم
@@ -143,14 +155,13 @@ python scripts/predict.py --image path/to/egg_image.jpg --weights weights/best.p
 
 ---
 
-## 4. التوسعة المستقبلية لفئات عمر الجنين (Embryo Age)
+## 4. الخطة القادمة (Roadmap / v2) والتوسعة المستقبلية
 
-تم تصميم ملف [`configs/class_mapping.yaml`](./configs/class_mapping.yaml) بحيث يدعم مخططات متعددة (`schemas`).
-- المخطط الافتراضي: `basic_3class` (`infertile`, `alive`, `dead`).
-- مخطط جاهز للتفعيل مستقبلاً: `embryo_age` (`infertile`, `dead`, `alive_day_1_7`, `alive_day_8_14`, `alive_day_15_21`).
+تم الإبقاء على كامل البنية المرنة في [`configs/class_mapping.yaml`](./configs/class_mapping.yaml) و[`scripts/prepare_data.py`](./scripts/prepare_data.py) دون حذف لتسهيل الانتقال المباشر إلى النسخة الثانية (**v2**):
 
-عند إضافة بيانات مصنّفة حسب أيام التحضين لاحقاً، يمكنك تفعيلها مباشرة عبر:
+- **إضافة فئة الجنين الميت (`dead`):** جمع وتصوير بيانات محلية خاصة (حلقات الدم `blood_ring` والأجنة المتوقفة عن النمو) وإضافتها مباشرة تحت `data/raw/` لتفعيل التصنيف الثلاثي (`infertile`, `alive`, `dead`) تلقائياً دون تعديل الكود.
+- **تقدير عمر الجنين (`embryo_age`):** دعم مخطط `embryo_age` الجاهز في `configs/class_mapping.yaml` (`infertile`, `dead`, `alive_day_1_7`, `alive_day_8_14`, `alive_day_15_21`) فور توفر صور مصنّفة حسب أيام التحضين عبر:
 ```bash
 python scripts/prepare_data.py --schema embryo_age
 ```
-أو إضافة فئات ومرادفات جديدة داخل `configs/class_mapping.yaml` دون الحاجة لتعديل كود Python.
+- **دمج نموذج `best.tflite` (5.90 MB) في تطبيق الموبايل** للتشخيص الفوري على الجهاز بدون إنترنت (On-Device Inference).
