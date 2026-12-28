@@ -466,7 +466,7 @@ def parse_args() -> argparse.Namespace:
         "--schema",
         type=str,
         default=None,
-        help="Override active_schema in class_mapping.yaml (e.g., basic_3class, embryo_age).",
+        help="Override active_schema in class_mapping.yaml (e.g., basic_3class, full_4class, embryo_age).",
     )
     parser.add_argument(
         "--train-ratio",
