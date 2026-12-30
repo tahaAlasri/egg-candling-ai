@@ -25,6 +25,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import logging
@@ -140,6 +141,23 @@ class ClassMapper:
 
         return None
 
+    def match_all_classes(self, text: str) -> List[str]:
+        """Return all distinct target classes whose aliases appear in `text`."""
+        norm = self.normalize(text)
+        if not norm or norm in self.ignore_folders:
+            return []
+
+        matched_classes: List[str] = []
+        for cls_name in self.priority_order:
+            if norm in self.exact_aliases[cls_name]:
+                matched_classes.append(cls_name)
+                continue
+            for pattern in self.token_patterns[cls_name]:
+                if pattern.search(norm):
+                    matched_classes.append(cls_name)
+                    break
+        return matched_classes
+
     def infer_class(self, image_path: Path, input_root: Path) -> Tuple[Optional[str], str]:
         """Infer unified class name from parent directories (closest first) or filename.
 
@@ -152,13 +170,27 @@ class ClassMapper:
         # Skip index 0 when it represents a Kaggle dataset slug directory
         # (either when nested folders exist, or when a flat dataset folder uses
         # the `owner__slug` naming convention from download_datasets.py).
+        is_custom_drive = bool(parent_parts) and self.normalize(parent_parts[0]) == "custom_drive"
         if len(parent_parts) > 1:
             candidate_dirs = parent_parts[1:]
         elif len(parent_parts) == 1 and "__" in parent_parts[0]:
             candidate_dirs = []
         else:
             candidate_dirs = parent_parts
-        for folder_name in reversed(candidate_dirs):
+
+        for idx_from_right, folder_name in enumerate(reversed(candidate_dirs)):
+            # For `data/raw/custom_drive/<archive_name>/<subfolders>/img.jpg`,
+            # avoid mislabeling unknown subfolders using a multi-class archive title
+            # (e.g., `fertile_and_dead_eggs`). Single-class archive names (e.g., `dead_eggs`)
+            # are still allowed as fallback.
+            is_custom_archive_root = (
+                is_custom_drive
+                and len(candidate_dirs) > 1
+                and idx_from_right == len(candidate_dirs) - 1
+            )
+            if is_custom_archive_root and len(self.match_all_classes(folder_name)) > 1:
+                continue
+
             matched = self.match_text(folder_name)
             if matched is not None:
                 return matched, hint_folder
@@ -237,8 +269,21 @@ def _is_relative_to(path: Path, parent: Path) -> bool:
         return False
 
 
+def _has_yolo_label_files(dataset_root: Path) -> bool:
+    """Return True if `dataset_root` contains at least one YOLO `.txt` annotation file."""
+    ignored_txt = {"classes.txt", "readme.txt", "readme.dataset.txt", "readme.roboflow.txt"}
+    for p in dataset_root.rglob("*.txt"):
+        if not p.is_file() or "__MACOSX" in p.parts or p.name.startswith("._"):
+            continue
+        low_name = p.name.lower()
+        if low_name in ignored_txt or low_name.startswith("readme"):
+            continue
+        return True
+    return False
+
+
 def discover_yolo_detection_datasets(input_dir: Path) -> List[Path]:
-    """Find Roboflow / YOLO Object Detection datasets (containing `data.yaml`) under `input_dir`."""
+    """Find Roboflow / YOLO Object Detection datasets (containing `data.yaml` + `.txt` labels)."""
     yaml_candidates = sorted(
         p
         for p in input_dir.rglob("*")
@@ -253,9 +298,67 @@ def discover_yolo_detection_datasets(input_dir: Path) -> List[Path]:
         except Exception as exc:
             logger.warning("Skipping unreadable YAML %s: %s", yaml_path, exc)
             continue
-        if isinstance(cfg, dict) and cfg.get("names"):
-            valid_yamls.append(yaml_path)
+        if not (isinstance(cfg, dict) and cfg.get("names")):
+            continue
+        if not _has_yolo_label_files(yaml_path.parent):
+            logger.info(
+                "Found %s without YOLO .txt label files; treating folder as classification dataset.",
+                yaml_path.relative_to(input_dir),
+            )
+            continue
+        valid_yamls.append(yaml_path)
     return valid_yamls
+
+
+def load_roboflow_classes_csv(
+    folder: Path,
+    cache: Dict[Path, Optional[Dict[str, List[str]]]],
+) -> Optional[Dict[str, List[str]]]:
+    """Load Roboflow `_classes.csv` multi-class/multi-label CSV if present in `folder`."""
+    if folder in cache:
+        return cache[folder]
+
+    csv_path = folder / "_classes.csv"
+    if not csv_path.is_file():
+        cache[folder] = None
+        return None
+
+    mapping: Dict[str, List[str]] = {}
+    try:
+        with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
+            reader = csv.DictReader(f)
+            if not reader.fieldnames or len(reader.fieldnames) < 2:
+                cache[folder] = None
+                return None
+            filename_col = reader.fieldnames[0]
+            class_cols = [c for c in reader.fieldnames[1:] if c and c.strip()]
+            for row in reader:
+                fname = (row.get(filename_col) or "").strip()
+                if not fname:
+                    continue
+                positives: List[str] = []
+                for col in class_cols:
+                    val = (row.get(col) or "").strip().lower()
+                    if val in {"1", "1.0", "true", "yes"}:
+                        positives.append(col.strip())
+                if positives:
+                    mapping[fname] = positives
+    except Exception as exc:
+        logger.warning("Failed to parse Roboflow CSV %s: %s", csv_path, exc)
+        cache[folder] = None
+        return None
+
+    cache[folder] = mapping
+    return mapping
+
+
+def _dataset_source_label(rel_parts: Sequence[str], fallback: str = "root") -> str:
+    """Build a readable per-dataset source name (distinguishing `custom_drive/<archive>`)."""
+    if not rel_parts:
+        return fallback
+    if rel_parts[0].lower() == "custom_drive" and len(rel_parts) >= 2:
+        return f"custom_drive/{rel_parts[1]}"
+    return rel_parts[0]
 
 
 def parse_yolo_class_names(yaml_path: Path) -> Dict[int, str]:
@@ -282,14 +385,15 @@ def resolve_yolo_label_path(image_path: Path, dataset_root: Path) -> Optional[Pa
     except ValueError:
         rel_parts = []
 
-    # Replace the nearest `images` directory component with `labels`
+    # Replace the nearest `images` directory component with `labels` (case-tolerant)
     for idx in range(len(rel_parts) - 2, -1, -1):
         if rel_parts[idx].lower() == "images":
-            label_parts = list(rel_parts)
-            label_parts[idx] = "labels"
-            candidate = dataset_root.joinpath(*label_parts).with_suffix(".txt")
-            if candidate.is_file():
-                return candidate
+            for label_dir_name in ("labels", "Labels", "LABELS"):
+                label_parts = list(rel_parts)
+                label_parts[idx] = label_dir_name
+                candidate = dataset_root.joinpath(*label_parts).with_suffix(".txt")
+                if candidate.is_file():
+                    return candidate
             break
 
     # Fallback: sibling `.txt` next to image
@@ -579,7 +683,7 @@ def main() -> int:
     detection_invalid_boxes = 0
 
     # -------------------------------------------------------------------------
-    # 1. Process classification folder datasets (e.g., Kaggle)
+    # 1. Process classification folder & Roboflow CSV datasets
     # -------------------------------------------------------------------------
     if image_files:
         logger.info(
@@ -588,8 +692,29 @@ def main() -> int:
             args.input_dir,
         )
 
+    csv_cache: Dict[Path, Optional[Dict[str, List[str]]]] = {}
     for img_path in tqdm(image_files, desc="Validating classification", unit="img"):
-        mapped_cls, hint_folder = mapper.infer_class(img_path, args.input_dir)
+        mapped_cls: Optional[str] = None
+        hint_folder = ""
+
+        # Support Roboflow Classification `_classes.csv` when present in the image's folder
+        csv_labels = load_roboflow_classes_csv(img_path.parent, csv_cache)
+        if csv_labels is not None and img_path.name in csv_labels:
+            raw_csv_classes = csv_labels[img_path.name]
+            matched_csv = [
+                m for raw_name in raw_csv_classes
+                if (m := mapper.match_text(raw_name)) is not None
+            ]
+            if matched_csv:
+                # Follow schema priority_order if multiple CSV columns are positive
+                priority_index = {c: i for i, c in enumerate(mapper.priority_order)}
+                matched_csv.sort(key=lambda c: priority_index.get(c, len(priority_index)))
+                mapped_cls = matched_csv[0]
+            else:
+                hint_folder = "csv:" + ",".join(raw_csv_classes)
+        else:
+            mapped_cls, hint_folder = mapper.infer_class(img_path, args.input_dir)
+
         if mapped_cls is None:
             unmapped_folders[hint_folder] += 1
             continue
@@ -614,7 +739,7 @@ def main() -> int:
         seen_dhash.add(file_dhash)
 
         rel_parts = img_path.relative_to(args.input_dir).parts
-        dataset_name = rel_parts[0] if len(rel_parts) > 1 else "root"
+        dataset_name = _dataset_source_label(rel_parts[:-1], fallback="root")
 
         samples_by_class[mapped_cls].append(
             ValidatedSample(
@@ -632,7 +757,7 @@ def main() -> int:
     for yaml_path in detection_yamls:
         dataset_root = yaml_path.parent
         rel_root = dataset_root.relative_to(args.input_dir)
-        dataset_name = rel_root.parts[0] if rel_root.parts else dataset_root.name
+        dataset_name = _dataset_source_label(rel_root.parts, fallback=dataset_root.name)
 
         raw_class_names = parse_yolo_class_names(yaml_path)
         id_to_mapped: Dict[int, Optional[str]] = {}
@@ -784,6 +909,18 @@ def main() -> int:
         jpeg_quality=args.jpeg_quality,
     )
 
+    source_class_counts: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for cls_name, sample_list in samples_by_class.items():
+        for sample in sample_list:
+            source_class_counts[sample.dataset_name][cls_name] += 1
+    source_breakdown = {
+        src: {
+            "total": sum(cls_map.values()),
+            "classes": dict(sorted(cls_map.items())),
+        }
+        for src, cls_map in sorted(source_class_counts.items())
+    }
+
     summary = {
         "schema": mapper.schema_name,
         "input_dir": str(args.input_dir),
@@ -811,6 +948,7 @@ def main() -> int:
         "missing_classes": missing_classes,
         "train_counts": train_counts,
         "val_counts": val_counts,
+        "source_breakdown": source_breakdown,
     }
     summary_path = args.output_dir / "dataset_summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -826,6 +964,7 @@ def main() -> int:
     logger.info("  Skipped unmapped folders : %d", sum(unmapped_folders.values()))
     logger.info("  Skipped unmapped det box : %d", sum(unmapped_detection_classes.values()))
     logger.info("  Final unique images/crops: %d", total_valid)
+    logger.info("  Accepted counts per class (train_counts / val_counts):")
     for cls_name in populated_classes:
         logger.info(
             "    - %-16s train=%-5d val=%-5d total=%d",
@@ -834,14 +973,26 @@ def main() -> int:
             val_counts.get(cls_name, 0),
             train_counts.get(cls_name, 0) + val_counts.get(cls_name, 0),
         )
+    logger.info("  Accepted counts by source dataset:")
+    for src_name, src_info in source_breakdown.items():
+        cls_str = ", ".join(f"{k}={v}" for k, v in src_info["classes"].items())
+        logger.info("    - %-36s total=%-5d (%s)", src_name, src_info["total"], cls_str)
     if unmapped_folders:
-        logger.info("  Top unmapped folders (add to configs/class_mapping.yaml if needed):")
-        for folder, count in unmapped_folders.most_common(10):
-            logger.info("    * %-35s (%d images)", folder, count)
+        logger.warning(
+            "  ⚠️ IGNORED unmapped classification folders/labels (top 20 — add aliases to %s):",
+            args.config,
+        )
+        for folder, count in unmapped_folders.most_common(20):
+            logger.warning("    * %-40s (%d images)", folder, count)
     if unmapped_detection_classes:
-        logger.info("  Unmapped YOLO detection classes (add to configs/class_mapping.yaml if needed):")
-        for cls_label, count in unmapped_detection_classes.most_common(10):
-            logger.info("    * %-35s (%d boxes)", cls_label, count)
+        logger.warning(
+            "  ⚠️ IGNORED unmapped YOLO detection classes (add aliases to %s):",
+            args.config,
+        )
+        for cls_label, count in unmapped_detection_classes.most_common(20):
+            logger.warning("    * %-40s (%d boxes)", cls_label, count)
+    if not unmapped_folders and not unmapped_detection_classes:
+        logger.info("  ✅ All scanned folders and detection classes mapped cleanly (0 unmapped).")
     logger.info("Summary written to: %s", summary_path)
     return 0
 

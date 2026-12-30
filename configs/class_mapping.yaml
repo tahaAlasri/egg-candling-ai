@@ -172,34 +172,50 @@ schemas:
         - alive_embryo
         - alive_embryos
         - alive_chicken_egg
+        - alive_fetus
+        - embryo_alive
+        - embryo_live
         - live
         - live_egg
         - live_eggs
         - live_embryo
         - live_embryos
+        - live_embryo_egg
         - living
         - living_egg
         - living_eggs
         - living_embryo
+        - living_embryos
         - fertile
         - fertile_egg
         - fertile_eggs
         - fertile_embryo
+        - fertile_embryos
         - fertile_chicken_egg
+        - fertile_candling
         - fertilized
         - fertilised
         - fertilized_egg
         - fertilised_egg
+        - fertilized_eggs
+        - fertilised_eggs
         - viable
         - viable_egg
+        - viable_eggs
         - viable_embryo
         - healthy
         - healthy_egg
+        - healthy_eggs
         - healthy_embryo
         - developing
+        - developing_egg
+        - developing_eggs
         - developing_embryo
         - embryo
         - blood_vessels
+        - blood_veins
+        - veins
+        - vascular
         - fer
         - fertil
         - fert
@@ -212,27 +228,52 @@ schemas:
         - subur
         - embrio_hidup
         - dibuahi
+        - telur_fertil
+        - telur_subur
+        - telur_hidup
       dead:
         - dead
         - dead_egg
         - dead_eggs
+        - deadegg
         - dead_chicken_egg
         - dead_embryo
         - dead_embryos
+        - deadembryo
+        - dead_embryo_egg
+        - dead_chick
+        - dead_fetus
         - embryo_dead
         - embryo_death
+        - embryonic_death
+        - embryo_mortality
         - early_embryo_death
         - early_dead
+        - earlydead
         - early_death
+        - early_mortality
         - mid_dead
+        - middead
+        - mid_mortality
         - late_dead
+        - latedead
         - late_death
+        - late_mortality
+        - mortality
         - died
+        - died_embryo
         - death
+        - deceased
+        - perished
         - blood_ring
         - bloodring
         - blood_rings
+        - red_ring
+        - bloody_ring
+        - ring_of_blood
         - blood_spot
+        - blood_spots
+        - bloodspot
         - blood_vessel_ring
         - dead_in_shell
         - dead_in_egg
@@ -242,21 +283,35 @@ schemas:
         - non_developing
         - stopped
         - stunted
+        - failed
+        - failed_embryo
         - rotten
         - rotten_egg
+        - rotten_eggs
         - spoiled
+        - spoiled_egg
         - bad
         - bad_egg
+        - bad_eggs
         - unviable
+        - unviable_egg
         - non_viable
         - non-viable
         - nonviable
+        - non_viable_egg
+        - not_viable
         - non_living
+        - nonliving
+        - not_living
+        - not_alive
         - cracked
         - broken
         - damaged
         - mati
+        - mati_dini
         - embrio_mati
+        - telur_mati
+        - telur_busuk
         - busuk
         - gagal
       infertile:
@@ -265,45 +320,68 @@ schemas:
         - infertile_eggs
         - infertile_embryo
         - infertile_chicken_egg
+        - infertile_chicken
         - unfertile
         - unfertile_egg
         - unfertile_eggs
+        - unfertile_chicken_egg
         - unfertilized
         - unfertilised
         - unfertilized_egg
         - unfertilised_egg
+        - unfertilized_eggs
+        - unfertilised_eggs
         - non_fertile
         - non-fertile
         - nonfertile
         - non_fertile_egg
+        - non_fertile_eggs
+        - non_fertilized
+        - non_fertilised
         - not_fertile
         - not-fertile
         - not_fertile_egg
+        - not_fertilized
+        - not_fertilised
+        - no_fertile
         - clear
         - clear_egg
         - clear_eggs
+        - clear_chicken_egg
         - blank
+        - blank_egg
+        - blank_eggs
         - empty
         - empty_egg
+        - empty_eggs
         - no_embryo
+        - no_embryo_egg
         - sterile
+        - sterile_egg
         - inf
+        - infert
+        - unfert
         - infertil
         - unviable_clear
         - tidak_fertil
         - tidak_subur
         - tidak_dibuahi
         - kosong
+        - telur_infertil
+        - telur_kosong
+        - telur_tidak_fertil
       not_egg:
         - not_egg
         - not-egg
         - notegg
         - not_eggs
         - not_an_egg
+        - not_egg_image
         - non_egg
         - non-egg
         - nonegg
         - non_eggs
+        - non_egg_image
         - no_egg
         - no-egg
         - noegg
@@ -311,23 +389,15 @@ schemas:
         - no_object
         - background
         - background_only
-        - other
-        - others
-        - misc
-        - miscellaneous
-        - negative
-        - negatives
+        - empty_background
+        - bg
+        - other_object
+        - unknown_object
         - negative_sample
         - negative_samples
-        - unknown
-        - noise
-        - random
-        - irrelevant
         - distractor
         - non_target
         - false_positive
-        - object
-        - objects
         - bukan_telur
 
   # ---------------------------------------------------------------------------
